@@ -1,0 +1,68 @@
+name: build-dxvk-aarch64-gplasync
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch DXVK 2.6.2 and apply GPLAsync patch
+        run: |
+          git clone --depth 1 --branch v2.6.2 https://github.com/doitsujin/dxvk.git
+          curl -fsSL -o gplasync.patch \
+            https://gitlab.com/Ph42oN/dxvk-gplasync/-/raw/main/patches/dxvk-gplasync-2.6.2-1.patch
+          cd dxvk
+          git apply --verbose ../gplasync.patch
+
+      - name: Install LLVM-MinGW (aarch64-windows cross toolchain)
+        run: |
+          curl -fsSL -o llvm-mingw.tar.xz \
+            https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz
+          tar xf llvm-mingw.tar.xz
+          echo "$PWD/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build glslang-tools
+
+      - name: Write meson cross file
+        run: |
+          cat > dxvk/cross-aarch64-windows.txt <<'EOF'
+          [binaries]
+          c = 'aarch64-w64-mingw32-clang'
+          cpp = 'aarch64-w64-mingw32-clang++'
+          ar = 'llvm-ar'
+          strip = 'llvm-strip'
+          windres = 'llvm-windres'
+
+          [host_machine]
+          system = 'windows'
+          cpu_family = 'aarch64'
+          cpu = 'aarch64'
+          endian = 'little'
+          EOF
+
+      - name: Configure and build
+        run: |
+          cd dxvk
+          meson setup --cross-file cross-aarch64-windows.txt --buildtype release build
+          ninja -C build
+
+      - name: Package DLLs
+        run: |
+          mkdir -p out
+          find dxvk/build -name '*.dll' -exec cp -v {} out/ \;
+          tar czf dxvk-2.6.2-gplasync-aarch64-windows.tar.gz -C out .
+          ls -la dxvk-2.6.2-gplasync-aarch64-windows.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dxvk-2.6.2-gplasync-aarch64-windows
+          path: dxvk-2.6.2-gplasync-aarch64-windows.tar.gz
+          if-no-files-found: error
