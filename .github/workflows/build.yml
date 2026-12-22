@@ -24,7 +24,21 @@ jobs:
           curl -fsSL -o llvm-mingw.tar.xz \
             https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz
           tar xf llvm-mingw.tar.xz
+          echo "LLVM_MINGW=$PWD/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64" >> "$GITHUB_ENV"
           echo "$PWD/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: Install Vulkan headers and import library
+        run: |
+          SYSROOT="$LLVM_MINGW/aarch64-w64-mingw32"
+          git clone --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git
+          cp -r Vulkan-Headers/include/vulkan Vulkan-Headers/include/vk_video "$SYSROOT/include/"
+          if ! ls "$SYSROOT/lib"/libvulkan-1.a >/dev/null 2>&1; then
+            git clone --depth 1 https://github.com/KhronosGroup/Vulkan-Loader.git
+            lld-link /machine:arm64 /dll /noentry \
+              /def:Vulkan-Loader/loader/vulkan-1.def \
+              /out:vulkan-1.dll /implib:"$SYSROOT/lib/libvulkan-1.a"
+          fi
+          ls -la "$SYSROOT/lib"/libvulkan-1.a "$SYSROOT/include/vulkan/vulkan.h"
 
       - name: Install build dependencies
         run: |
