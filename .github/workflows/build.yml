@@ -32,6 +32,8 @@ jobs:
           SYSROOT="$LLVM_MINGW/aarch64-w64-mingw32"
           git clone --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git
           cp -r Vulkan-Headers/include/vulkan Vulkan-Headers/include/vk_video "$SYSROOT/include/"
+          git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Headers.git
+          cp -r SPIRV-Headers/include/spirv "$SYSROOT/include/"
           if ! ls "$SYSROOT/lib"/libvulkan-1.a >/dev/null 2>&1; then
             git clone --depth 1 https://github.com/KhronosGroup/Vulkan-Loader.git
             lld-link /machine:arm64 /dll /noentry \
